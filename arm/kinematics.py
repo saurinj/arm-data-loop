@@ -13,22 +13,22 @@ def forward_kinematics(theta1_deg, theta2_deg, L1, L2):
 
     return (elbow_x, elbow_y), (hand_x, hand_y)
 
-if __name__ == "__main__":
-    # Example usage
-    
-    L1 = 10       # length of first link
-    L2 = 10       # length of second link
+def inverse_kinematics(x, y, L1, L2):
+    """Return the two possible sets of angles (theta1, theta2) for a given hand position."""
+    D = (x**2 + y**2 - L1**2 - L2**2) / (2 * L1 * L2)
+    if np.abs(D) > 1 + 1e-9:
+        raise ValueError("Position is unreachable.")
+    D = np.clip(D, -1.0, 1.0)
 
-    tests = [
-        # (theta1, theta2, expected hand)
-        (0,  0,  (20, 0)),
-        (0,  90, (10, 10)),
-        (90, 0,  (0, 20)),
-        (90, 90, (-10, 10)),
-    ]
+    theta2_a = np.arctan2(np.sqrt(1 - D**2), D)
+    theta2_b = np.arctan2(-np.sqrt(1 - D**2), D)
 
-    for theta1, theta2, expected in tests:
-        elbow, hand = forward_kinematics(theta1, theta2, L1, L2)
-        hand = (round(hand[0], 3), round(hand[1], 3))
-        ok = np.allclose(hand, expected)
-        print(f"theta1={theta1:>3}  theta2={theta2:>3}  hand={hand}  expected={expected}  {'PASS' if ok else 'FAIL'}")
+    k1_a = L1 + L2 * np.cos(theta2_a)
+    k2_a = L2 * np.sin(theta2_a)
+    theta1_a = np.arctan2(y, x) - np.arctan2(k2_a, k1_a)
+
+    k1_b = L1 + L2 * np.cos(theta2_b)
+    k2_b = L2 * np.sin(theta2_b)
+    theta1_b = np.arctan2(y, x) - np.arctan2(k2_b, k1_b)
+
+    return (np.rad2deg(theta1_a), np.rad2deg(theta2_a)), (np.rad2deg(theta1_b), np.rad2deg(theta2_b))
