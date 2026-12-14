@@ -1,4 +1,5 @@
 # arm-data-loop
+![tests](https://github.com/saurinj/arm-data-loop/actions/workflows/tests.yml/badge.svg)
 
 A small, from-scratch version of the **robot-learning data loop** —
 collect demonstrations → build a dataset → train a policy → evaluate it —
