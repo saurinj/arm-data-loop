@@ -15,12 +15,28 @@ clean episode data, automated checks, and honest evaluation.
 | Stage | What | Status |
 |---|---|---|
 | 1 | Forward kinematics (joint angles → hand position) + tests | ✅ Done |
-| 2 | Scripted expert (inverse kinematics) that reaches targets | Planned |
-| 3 | Record demonstrations as episodes (LeRobot-style layout) | Planned |
-| 3b | Validate episodes before training (checks proven on a public dataset — see below) | In progress |
+| 2 | Inverse kinematics + scripted expert (nearest IK solution, ≤ 5° joint steps) + tests | ✅ Done |
+| 3 | Record demonstrations as episodes (LeRobot-style layout) | ✅ Done |
+| 3b | Validate episodes before training (checks proven on a public dataset — see below) | Next |
 | 4 | Train a small policy: observation → action | Planned |
 | 5 | Evaluation: hard-scenario suite, unsafe-behavior flags, success rate with confidence interval | Planned |
 | 6 | Randomization: link lengths, sensor noise, target shifts | Planned |
+
+## Recorded dataset
+
+`python -m scripts.record` runs the scripted expert on 200 random reachable
+targets (seed 42) and saves `data/arm_demos.npz`: 3,873 frames at 10 fps,
+one flat table like a LeRobot dataset.
+
+| Column | Shape | Meaning |
+|---|---|---|
+| `episode_index`, `frame_index`, `timestamp` | (N,) | where the frame sits |
+| `state` | (N, 2) | joint angles now (degrees) — observation |
+| `target` | (N, 2) | point to reach (x, y) — observation |
+| `action` | (N, 2) | joint angles the expert moved to next — what the policy learns |
+| `success` | (episodes,) | did the episode reach the target |
+
+Contract (tested): each frame's `action` is the next frame's `state`.
 
 ## Data-quality checks on a real dataset
 
@@ -53,8 +69,8 @@ step once the arm records its own episodes.
 ## Layout
 
 ```
-arm/        importable code (kinematics, later: expert, policy)
-scripts/    things you run (plot, later: collect, train, evaluate)
+arm/        importable code (kinematics, expert, recorder; later: policy)
+scripts/    things you run (plot, record; later: validate, train, evaluate)
 tests/      pytest checks
 data/       recorded episodes (not committed)
 docs/       images for this README
@@ -68,6 +84,7 @@ python3 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
 python -m pytest -v          # run the tests
 python -m scripts.plot_arm   # draw the test poses
+python -m scripts.record     # record 200 demo episodes to data/
 ```
 
 Run commands from the repo root (`-m` lets scripts find the `arm` package).
