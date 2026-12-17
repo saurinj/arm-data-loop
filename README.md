@@ -19,7 +19,7 @@ Interactive IK explainer: download and open [`docs/two_link_arm_inverse_kinemati
 | 1 | Forward kinematics (joint angles → hand position) + tests | ✅ Done |
 | 2 | Inverse kinematics + scripted expert (nearest IK solution, ≤ 5° joint steps) + tests | ✅ Done |
 | 3 | Record demonstrations as episodes (LeRobot-style layout) | ✅ Done |
-| 3b | Validate episodes before training (checks proven on a public dataset — see below) · missed-target check ✅ | In progress |
+| 3b | Validate episodes before training (checks proven on a public dataset — see below) · 4 checks + planted faults ✅ · scored run next | In progress |
 | 4 | Train a small policy: observation → action | Planned |
 | 5 | Evaluation: hard-scenario suite, unsafe-behavior flags, success rate with confidence interval | Planned |
 | 6 | Randomization: link lengths, sensor noise, target shifts | Planned |
@@ -71,7 +71,7 @@ step once the arm records its own episodes.
 ## Layout
 
 ```
-arm/        importable code (kinematics, expert, recorder, validate; later: policy)
+arm/        importable code (kinematics, expert, recorder, validate, faults; later: policy)
 scripts/    things you run (plot, record; later: validate, train, evaluate)
 tests/      pytest checks
 data/       recorded episodes (not committed)
