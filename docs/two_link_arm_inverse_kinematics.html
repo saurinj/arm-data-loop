@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two-link arm: inverse kinematics</title>
+<style>
+  :root { --text: #1f1f1f; --muted: #6b6b6b; --line: #d9d9d9; --card: #f4f4f2; --a: #7F77DD; --b: #1D9E75; --target: #D85A30; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--text); margin: 0; padding: 16px; }
+  main { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  h1 { font-size: 18px; margin: 0 0 4px; grid-column: 1 / -1; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0 0 8px; grid-column: 1 / -1; }
+  svg { width: 100%; max-height: 80vh; touch-action: none; cursor: crosshair; display: block; }
+  .card { background: var(--card); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; font-size: 14px; }
+  .card h2 { font-size: 13px; font-weight: 600; margin: 0 0 6px; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  td { padding: 2px 0; vertical-align: top; }
+  td:first-child { color: var(--muted); padding-right: 10px; }
+  td:last-child { white-space: nowrap; text-align: right; }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; }
+  .inputs { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .inputs input { width: 70px; font-size: 14px; padding: 3px 5px; }
+  #msg { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Two-link arm: inverse kinematics (L1 = L2 = 10)</h1>
+  <p class="sub">Click or drag to place the target, or type x and y. Names match <code>arm/kinematics.py</code>.</p>
+
+  <svg id="ik" viewBox="0 0 480 480" aria-label="Two-link arm with both IK solutions">
+    <circle cx="240" cy="240" r="200" fill="none" stroke="#bbb" stroke-dasharray="4 4"/>
+    <line x1="20" y1="240" x2="460" y2="240" stroke="var(--line)"/>
+    <line x1="240" y1="20" x2="240" y2="460" stroke="var(--line)"/>
+    <text x="448" y="232" font-size="13" fill="var(--muted)">x</text>
+    <text x="248" y="32" font-size="13" fill="var(--muted)">y</text>
+    <text x="250" y="456" font-size="12" fill="var(--muted)">reach limit r = L1 + L2 = 20</text>
+    <line id="r" x1="240" y1="240" x2="240" y2="240" stroke="#999" stroke-dasharray="3 4" stroke-width="1.5"/>
+    <polyline id="a" fill="none" stroke="var(--a)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline id="b" fill="none" stroke="var(--b)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 6"/>
+    <circle id="ea" r="6" fill="var(--a)"/>
+    <circle id="eb" r="6" fill="var(--b)"/>
+    <circle cx="240" cy="240" r="7" fill="var(--text)"/>
+    <circle id="tg" r="8" fill="none" stroke="var(--target)" stroke-width="2.5"/>
+  </svg>
+
+  <div>
+    <div class="card">
+      <h2>Target</h2>
+      <div class="inputs">
+        x <input id="ix" type="number" step="0.5" value="10">
+        y <input id="iy" type="number" step="0.5" value="10">
+      </div>
+      <table><tr><td>r = √(x² + y²)</td><td id="vr"></td></tr></table>
+    </div>
+
+    <div class="card">
+      <h2>Shared steps</h2>
+      <table>
+        <tr><td><code>D</code> = (x²+y²−L1²−L2²) / (2·L1·L2)</td><td id="vd"></td></tr>
+        <tr><td><code>√(1 − D²)</code></td><td id="vs"></td></tr>
+        <tr><td><code>arctan2(y, x)</code> (aim)</td><td id="vaim"></td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2 style="color:#534AB7">Solution A (solid): θ2 = arctan2(+√(1−D²), D)</h2>
+      <table>
+        <tr><td>lean = arctan2(L2·sin θ2, L1 + L2·cos θ2)</td><td id="la"></td></tr>
+        <tr><td>θ1 = aim − lean</td><td id="t1a"></td></tr>
+        <tr><td>θ2</td><td id="t2a"></td></tr>
+        <tr><td>elbow (FK)</td><td id="ela"></td></tr>
+        <tr><td>hand (FK check)</td><td id="ha"></td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2 style="color:#0F6E56">Solution B (dashed): θ2 = arctan2(−√(1−D²), D)</h2>
+      <table>
+        <tr><td>lean</td><td id="lb"></td></tr>
+        <tr><td>θ1 = aim − lean</td><td id="t1b"></td></tr>
+        <tr><td>θ2</td><td id="t2b"></td></tr>
+        <tr><td>elbow (FK)</td><td id="elb"></td></tr>
+        <tr><td>hand (FK check)</td><td id="hb"></td></tr>
+      </table>
+    </div>
+
+    <div id="msg"></div>
+  </div>
+</main>
+
+<script>
+const S = 10, BX = 240, BY = 240, L1 = 10, L2 = 10;
+const svg = document.getElementById('ik');
+const $ = id => document.getElementById(id);
+const toPx = (x, y) => [BX + x * S, BY - y * S];
+const deg = r => r * 180 / Math.PI;
+const f1 = v => v.toFixed(1);
+const f3 = v => v.toFixed(3);
+const pt = (x, y) => '(' + f1(x) + ', ' + f1(y) + ')';
+
+function solve(x, y, sign) {
+  let D = (x * x + y * y - L1 * L1 - L2 * L2) / (2 * L1 * L2);
+  if (Math.abs(D) > 1 + 1e-9) return null;
+  D = Math.min(1, Math.max(-1, D));
+  const t2 = Math.atan2(sign * Math.sqrt(1 - D * D), D);
+  const lean = Math.atan2(L2 * Math.sin(t2), L1 + L2 * Math.cos(t2));
+  const t1 = Math.atan2(y, x) - lean;
+  const ex = L1 * Math.cos(t1), ey = L1 * Math.sin(t1);
+  const hx = ex + L2 * Math.cos(t1 + t2), hy = ey + L2 * Math.sin(t1 + t2);
+  return { t1, t2, lean, ex, ey, hx, hy };
+}
+
+function draw(lineId, elbowId, s) {
+  const pl = $(lineId), e = $(elbowId);
+  if (!s) { pl.setAttribute('points', ''); e.setAttribute('cx', -50); return; }
+  const p0 = toPx(0, 0), p1 = toPx(s.ex, s.ey), p2 = toPx(s.hx, s.hy);
+  pl.setAttribute('points', p0.join(',') + ' ' + p1.join(',') + ' ' + p2.join(','));
+  e.setAttribute('cx', p1[0]); e.setAttribute('cy', p1[1]);
+}
+
+function show(suffix, s) {
+  const dash = '—';
+  $('l' + suffix).textContent  = s ? f1(deg(s.lean)) + '°' : dash;
+  $('t1' + suffix).textContent = s ? f1(deg(s.t1)) + '°' : dash;
+  $('t2' + suffix).textContent = s ? f1(deg(s.t2)) + '°' : dash;
+  $('el' + suffix).textContent = s ? pt(s.ex, s.ey) : dash;
+  $('h' + suffix).textContent  = s ? pt(s.hx, s.hy) : dash;
+}
+
+function update(x, y, fromInput) {
+  const [px, py] = toPx(x, y);
+  $('tg').setAttribute('cx', px); $('tg').setAttribute('cy', py);
+  $('r').setAttribute('x2', px); $('r').setAttribute('y2', py);
+  if (!fromInput) { $('ix').value = f1(x); $('iy').value = f1(y); }
+
+  const r = Math.hypot(x, y);
+  const D = (x * x + y * y - L1 * L1 - L2 * L2) / (2 * L1 * L2);
+  $('vr').textContent = f1(r);
+  $('vd').textContent = f3(D);
+  $('vs').textContent = Math.abs(D) <= 1 ? f3(Math.sqrt(1 - Math.min(1, D * D))) : 'D² > 1 → no real root';
+  $('vaim').textContent = f1(deg(Math.atan2(y, x))) + '°';
+
+  const A = solve(x, y, 1), B = solve(x, y, -1);
+  draw('a', 'ea', A); draw('b', 'eb', B);
+  show('a', A); show('b', B);
+
+  let m;
+  if (!A) m = 'Out of reach: r > L1 + L2, so |D| > 1 and there is no solution (your code raises ValueError).';
+  else if (Math.abs(1 - Math.abs(D)) < 0.002) m = 'At the limit (|D| ≈ 1): both solutions are the same pose. This is a singularity.';
+  else m = 'Two poses reach the same point. They mirror each other across the dashed line from base to target.';
+  $('msg').textContent = m;
+}
+
+function fromPointer(ev) {
+  const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
+  const q = p.matrixTransform(svg.getScreenCTM().inverse());
+  const round1 = v => Math.round(v * 10) / 10;
+  update(round1((q.x - BX) / S), round1((BY - q.y) / S), false);
+}
+
+let down = false;
+svg.addEventListener('pointerdown', e => { down = true; fromPointer(e); });
+svg.addEventListener('pointermove', e => { if (down) fromPointer(e); });
+window.addEventListener('pointerup', () => { down = false; });
+['ix', 'iy'].forEach(id => $(id).addEventListener('input', () => {
+  const x = parseFloat($('ix').value), y = parseFloat($('iy').value);
+  if (!Number.isNaN(x) && !Number.isNaN(y)) update(x, y, true);
+}));
+
+update(10, 10, false);
+</script>
+</body>
+</html>
