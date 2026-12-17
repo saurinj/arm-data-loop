@@ -19,7 +19,7 @@ Interactive IK explainer: download and open [`docs/two_link_arm_inverse_kinemati
 | 1 | Forward kinematics (joint angles → hand position) + tests | ✅ Done |
 | 2 | Inverse kinematics + scripted expert (nearest IK solution, ≤ 5° joint steps) + tests | ✅ Done |
 | 3 | Record demonstrations as episodes (LeRobot-style layout) | ✅ Done |
-| 3b | Validate episodes before training (checks proven on a public dataset — see below) · 4 checks + planted faults ✅ · scored run next | In progress |
+| 3b | Validate episodes before training (checks proven on a public dataset — see below) · 4 checks + planted faults, scored | ✅ Done |
 | 4 | Train a small policy: observation → action | Planned |
 | 5 | Evaluation: hard-scenario suite, unsafe-behavior flags, success rate with confidence interval | Planned |
 | 6 | Randomization: link lengths, sensor noise, target shifts | Planned |
@@ -39,6 +39,33 @@ one flat table like a LeRobot dataset.
 | `success` | (episodes,) | did the episode reach the target |
 
 Contract (tested): each frame's `action` is the next frame's `state`.
+
+## Validation: does the validator actually work?
+
+A validator that flags nothing on clean data proves nothing — it could be broken.
+So `python -m scripts.validate` plants known faults in a copy of the 200 episodes
+(seeded), runs every check on all of them, and scores the result against the answer key.
+
+| Planted fault | Real-world cause | Check | Caught |
+|---|---|---|---|
+| `truncate` — last 3 frames cut | recording stopped early | `missed_target` — final hand error > 0.1 | 3/3 |
+| `idle_start` — 20 still frames first | operator waited before moving | `slower_than_needed` — more frames than the move needs | 3/3 |
+| `jump` — one joint spikes 30° | sensor glitch, jerky motion | `unsafe_step` — any joint step > 5° | 3/3 |
+| `duplicate_frame` — a frame logged twice | logging bug | `bad_timestamps` — gaps ≠ 1/fps | 3/3 |
+
+**False alarms: 0 of 188 clean episodes.** Each fault trips only its own check;
+same result with other seeds.
+
+What the scoring caught along the way:
+- `bad_timestamps` was first written inverted — it flagged all 200 clean episodes and
+  passed the broken one. Unit tests with both a clean and a faulted case now pin it.
+- A first length check (> 1.5 × median, as in the LeRobot notebook) gave **15 false
+  alarms**: long moves are legitimately long. Replaced by a check based on how the arm
+  can physically move (≤ 5° per frame → fewest frames needed): every clean episode
+  matches it exactly, so **0 false alarms**. Trade-off: this only works because the
+  expert's speed limit is known; with human demos, the median rule is what's left.
+- `missed_target` recomputes the final hand position from the frames instead of
+  trusting the recorder's `success` flag — a truncated episode still claims success.
 
 ## Data-quality checks on a real dataset
 
@@ -72,7 +99,7 @@ step once the arm records its own episodes.
 
 ```
 arm/        importable code (kinematics, expert, recorder, validate, faults; later: policy)
-scripts/    things you run (plot, record; later: validate, train, evaluate)
+scripts/    things you run (plot, record, validate; later: train, evaluate)
 tests/      pytest checks
 data/       recorded episodes (not committed)
 docs/       images for this README
@@ -87,6 +114,7 @@ pip install -r requirements.txt
 python -m pytest -v          # run the tests
 python -m scripts.plot_arm   # draw the test poses
 python -m scripts.record     # record 200 demo episodes to data/
+python -m scripts.validate   # plant faults and score the validator
 ```
 
 Run commands from the repo root (`-m` lets scripts find the `arm` package).
