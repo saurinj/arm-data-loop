@@ -16,10 +16,10 @@ def split_episodes(data):
     and a per-episode success array.
     """
     episode_indices = np.unique(data["episode_index"])
-    for ep_idx in episode_indices:
+    for position, ep_idx in enumerate(episode_indices):
         mask = data["episode_index"] == ep_idx
         ep = {name: data[name][mask] for name in data if name != "success"}
-        ep["success"] = data["success"][ep_idx]
+        ep["success"] = data["success"][position]
         yield ep
 
 
