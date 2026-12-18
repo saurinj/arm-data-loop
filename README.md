@@ -20,7 +20,7 @@ Interactive IK explainer: download and open [`docs/two_link_arm_inverse_kinemati
 | 2 | Inverse kinematics + scripted expert (nearest IK solution, ≤ 5° joint steps) + tests | ✅ Done |
 | 3 | Record demonstrations as episodes (LeRobot-style layout) | ✅ Done |
 | 3b | Validate episodes before training (checks proven on a public dataset — see below) · 4 checks + planted faults, scored | ✅ Done |
-| 4 | Train a small policy: observation → action | Planned |
+| 4 | Train a small policy: observation → action · network + input features ✅ · training next | In progress |
 | 5 | Evaluation: hard-scenario suite, unsafe-behavior flags, success rate with confidence interval | Planned |
 | 6 | Randomization: link lengths, sensor noise, target shifts | Planned |
 
@@ -98,7 +98,7 @@ step once the arm records its own episodes.
 ## Layout
 
 ```
-arm/        importable code (kinematics, expert, recorder, validate, faults; later: policy)
+arm/        importable code (kinematics, expert, recorder, validate, faults, policy)
 scripts/    things you run (plot, record, validate; later: train, evaluate)
 tests/      pytest checks
 data/       recorded episodes (not committed)
@@ -116,5 +116,8 @@ python -m scripts.plot_arm   # draw the test poses
 python -m scripts.record     # record 200 demo episodes to data/
 python -m scripts.validate   # plant faults and score the validator
 ```
+
+Training needs PyTorch: `pip install -r requirements-train.txt` (torch 2.2.2 + NumPy < 2;
+2.2.2 is the last release with Intel-Mac wheels). The data pipeline and its tests run without it.
 
 Run commands from the repo root (`-m` lets scripts find the `arm` package).
