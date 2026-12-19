@@ -20,8 +20,8 @@ Interactive IK explainer: download and open [`docs/two_link_arm_inverse_kinemati
 | 2 | Inverse kinematics + scripted expert (nearest IK solution, ≤ 5° joint steps) + tests | ✅ Done |
 | 3 | Record demonstrations as episodes (LeRobot-style layout) | ✅ Done |
 | 3b | Validate episodes before training (checks proven on a public dataset — see below) · 4 checks + planted faults, scored | ✅ Done |
-| 4 | Train a small policy: observation → action · trains on 160 episodes, validated on 40 held-out episodes · driving test next | In progress |
-| 5 | Evaluation: hard-scenario suite, unsafe-behavior flags, success rate with confidence interval | Planned |
+| 4 | Train a small policy: observation → action · behavior cloning, by-episode 160 / 40 split | ✅ Done |
+| 5 | Evaluation: driving test on unseen targets ✅ · success vs dataset size, hard-scenario suite, unsafe-behavior flags, confidence intervals next | In progress |
 | 6 | Randomization: link lengths, sensor noise, target shifts | Planned |
 
 ## Recorded dataset
@@ -67,6 +67,30 @@ What the scoring caught along the way:
 - `missed_target` recomputes the final hand position from the frames instead of
   trusting the recorder's `success` flag — a truncated episode still claims success.
 
+## Training and the driving test
+
+`python -m scripts.train` trains a small network (6 → 64 → 64 → 2, 4,738 weights) by
+behavior cloning: given the joint angles (as sin/cos) and the target (scaled by the
+20 cm reach), predict the expert's next joint step. Episodes are split 160 / 40 **by
+episode**, not by frame, so no held-out episode leaks into training.
+
+Copying steps is not the goal, so `python -m scripts.evaluate` lets the trained policy
+**drive the arm itself** toward 100 targets it never saw (separate seed), next to the
+expert on the same start and target:
+
+| Hand ends within | Policy | Expert |
+|---|---|---|
+| 0.1 cm (the expert's tolerance) | 6% | 100% |
+| 1 cm | 18% | 100% |
+| 2 cm | 48% | 100% |
+| Median final distance | 2.06 cm | 0.00 cm |
+
+The policy heads the right way but rarely settles: its small per-step errors carry
+into states the expert never visited and add up (**compounding error**). Validation
+loss (0.31 vs 0.72 for "don't move") suggested it was half-solved; driving at the real
+tolerance shows 6%. Training longer makes it worse (it memorises 160 episodes);
+more demonstrations is the lever — measuring success against dataset size is next.
+
 ## Data-quality checks on a real dataset
 
 Before building my own pipeline, I checked a public robot dataset for bad
@@ -99,7 +123,7 @@ step once the arm records its own episodes.
 
 ```
 arm/        importable code (kinematics, expert, recorder, validate, faults, policy)
-scripts/    things you run (plot, record, validate, train; later: evaluate)
+scripts/    things you run (plot, record, validate, train, evaluate)
 tests/      pytest checks
 data/       recorded episodes (not committed)
 docs/       images for this README
@@ -116,6 +140,7 @@ python -m scripts.plot_arm   # draw the test poses
 python -m scripts.record     # record 200 demo episodes to data/
 python -m scripts.validate   # plant faults and score the validator
 python -m scripts.train      # train the policy → data/policy.pt (needs requirements-train.txt)
+python -m scripts.evaluate   # let the policy drive 100 unseen targets, compare with the expert
 ```
 
 Training needs PyTorch: `pip install -r requirements-train.txt` (torch 2.2.2 + NumPy < 2;
